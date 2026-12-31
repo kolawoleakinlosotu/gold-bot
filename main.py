@@ -16,29 +16,43 @@ def get_rsi(data, period=14):
     rs = gain / loss
     return 100 - (100 / (1 + rs))
 
-def get_close(range_, interval):
-    url = "https://query2.finance.yahoo.com/v8/finance/chart/GC%3DF"
-    headers = {"User-Agent": "Mozilla/5.0"}
-    params = {"range": range_, "interval": interval}
-    r = requests.get(url, headers=headers, params=params, timeout=30)
-    print(f"Yahoo {interval}:", r.status_code)
+def extract_candles(data):
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("candles", "data", "bars", "items", "ohlc", "result"):
+            if isinstance(data.get(key), list):
+                return data[key]
+        for value in data.values():
+            if isinstance(value, list) and value and isinstance(value[0], dict):
+                return value
+    return []
+
+def get_close(interval):
+    url = "https://biquote.io/api/XAUUSD/ohlc"
+    r = requests.get(url, params={"interval": interval, "limit": 200}, timeout=30)
+    print(f"biquote {interval}:", r.status_code)
     r.raise_for_status()
-    data = r.json()
-    result = data["chart"]["result"][0]
-    closes = result["indicators"]["quote"][0]["close"]
+    candles = extract_candles(r.json())
+    print(f"{interval} candles received:", len(candles))
+    if candles:
+        print("First candle sample:", candles[0])
+        print("Last candle sample:", candles[-1])
+    # Sort oldest to newest if time field exists
+    candles = sorted(candles, key=lambda c: str(c.get("openTime") or c.get("time") or c.get("timestamp") or ""))
+    closes = [float(c["close"]) for c in candles if c.get("close") is not None]
     series = pd.Series(closes, dtype="float64").dropna()
-    print(f"{interval} candles received:", len(series))
     if len(series) < 60:
         raise RuntimeError(f"Not enough {interval} data: {len(series)} candles")
     return series
 
 def check_gold():
-    close1h = get_close("5d", "1h")
+    close1h = get_close("1h")
     price_1h = float(close1h.iloc[-1])
     ema_1h = float(close1h.ewm(span=50).mean().iloc[-1])
     uptrend = price_1h > ema_1h
 
-    close15 = get_close("2d", "15m")
+    close15 = get_close("15m")
     price = float(close15.iloc[-1])
     ema15 = float(close15.ewm(span=50).mean().iloc[-1])
     rsi = float(get_rsi(close15).iloc[-1])
