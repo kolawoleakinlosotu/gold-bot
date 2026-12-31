@@ -43,19 +43,14 @@ def get_close(interval):
     return series
 
 def check_gold():
-    # 1H trend
     close1h = get_close("1h")
     price_1h = float(close1h.iloc[-1])
     ema_1h = float(close1h.ewm(span=50).mean().iloc[-1])
     uptrend = price_1h > ema_1h
-
-    # 15m pullback zone
     close15 = get_close("15m")
     price = float(close15.iloc[-1])
     ema15 = float(close15.ewm(span=50).mean().iloc[-1])
     rsi15 = float(get_rsi(close15).iloc[-1])
-
-    # 5m confirmation, using last CLOSED candle (-2), not the open one (-1)
     close5 = get_close("5m")
     ema20_5 = close5.ewm(span=20).mean()
     prev_close5 = float(close5.iloc[-3])
@@ -63,29 +58,24 @@ def check_gold():
     last_close5 = float(close5.iloc[-2])
     last_ema5 = float(ema20_5.iloc[-2])
     rsi5 = float(get_rsi(close5).iloc[-2])
-
     buy_confirm = prev_close5 <= prev_ema5 and last_close5 > last_ema5
     sell_confirm = prev_close5 >= prev_ema5 and last_close5 < last_ema5
-
     print(f"Price: {price:.2f} | EMA15: {ema15:.2f} | RSI15: {rsi15:.1f} | 1H Uptrend: {uptrend}")
     print(f"5m close: {last_close5:.2f} | EMA20_5m: {last_ema5:.2f} | RSI5: {rsi5:.1f} | BuyConfirm: {buy_confirm} | SellConfirm: {sell_confirm}")
-
-        if os.getenv("HEARTBEAT") == "true":
-        trend = "Uptrend 🟢" if uptrend else "Downtrend 🔴"
-        send_msg(f"💓 Gold Neo Bot Alive\nPrice: {price:.2f}\n1H Trend: {trend}\nEMA15: {ema15:.2f} | RSI15: {rsi15:.1f}\nWaiting for 15m pullback + 5m confirm...")
-            
+    if os.getenv("HEARTBEAT") == "true":
+        trend = "Uptrend" if uptrend else "Downtrend"
+        send_msg(f"Gold Neo Bot Alive\nPrice: {price:.2f}\n1H Trend: {trend}\nEMA15: {ema15:.2f} | RSI15: {rsi15:.1f}\nWaiting for 15m pullback + 5m confirm...")
     if uptrend and abs(price - ema15) < 3 and 30 <= rsi15 <= 42 and buy_confirm:
         entry = last_close5
-        msg = f"🟢 GOLD BUY - Pepperstone\nEntry: {entry:.2f}\nSL: {entry-5:.2f} (Risk $5 at 0.01 lot)\nTP1: {entry+5:.2f} (+$5)\nTP2: {entry+10:.2f} (+$10)\nR:R 1:2 | RSI15: {rsi15:.1f} | RSI5: {rsi5:.1f}\n1H Uptrend | 15m Pullback | 5m Confirm ✅"
+        msg = f"GOLD BUY - Pepperstone\nEntry: {entry:.2f}\nSL: {entry-5:.2f} (Risk $5 at 0.01 lot)\nTP1: {entry+5:.2f} (+$5)\nTP2: {entry+10:.2f} (+$10)\nR:R 1:2 | RSI15: {rsi15:.1f} | RSI5: {rsi5:.1f}\n1H Uptrend | 15m Pullback | 5m Confirm"
         send_msg(msg)
-
     if not uptrend and abs(price - ema15) < 3 and 58 <= rsi15 <= 70 and sell_confirm:
         entry = last_close5
-        msg = f"🔴 GOLD SELL - Pepperstone\nEntry: {entry:.2f}\nSL: {entry+5:.2f} (Risk $5 at 0.01 lot)\nTP1: {entry-5:.2f} (+$5)\nTP2: {entry-10:.2f} (+$10)\nR:R 1:2 | RSI15: {rsi15:.1f} | RSI5: {rsi5:.1f}\n1H Downtrend | 15m Pullback | 5m Confirm ✅"
+        msg = f"GOLD SELL - Pepperstone\nEntry: {entry:.2f}\nSL: {entry+5:.2f} (Risk $5 at 0.01 lot)\nTP1: {entry-5:.2f} (+$5)\nTP2: {entry-10:.2f} (+$10)\nR:R 1:2 | RSI15: {rsi15:.1f} | RSI5: {rsi5:.1f}\n1H Downtrend | 15m Pullback | 5m Confirm"
         send_msg(msg)
 
 if __name__ == "__main__":
     if os.getenv("SEND_STARTUP") == "true":
-        send_msg("✅ Gold Neo Bot HYBRID LIVE\n1H Trend + 15m Pullback + 5m Confirm | $5 Risk | 1:2 R:R")
+        send_msg("Gold Neo Bot HYBRID LIVE\n1H Trend + 15m Pullback + 5m Confirm | $5 Risk | 1:2 R:R")
     check_gold()
     print("Check complete")
