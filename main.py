@@ -1,5 +1,6 @@
 import os, requests
 import pandas as pd
+from datetime import datetime, timezone
 
 TOKEN = os.getenv("TELEGRAM_TOKEN")
 CHAT_ID = os.getenv("CHAT_ID")
@@ -43,6 +44,11 @@ def get_close(interval):
     return series
 
 def check_gold():
+    now_utc = datetime.now(timezone.utc)
+    hour_utc = now_utc.hour
+    weekday = now_utc.weekday()
+    in_session = weekday < 5 and 8 <= hour_utc < 21
+    print(f"UTC hour: {hour_utc} | Weekday: {weekday} | In session 9am-10pm Lagos: {in_session}")
     close1h = get_close("1h")
     price_1h = float(close1h.iloc[-1])
     ema_1h = float(close1h.ewm(span=50).mean().iloc[-1])
@@ -64,18 +70,18 @@ def check_gold():
     print(f"5m close: {last_close5:.2f} | EMA20_5m: {last_ema5:.2f} | RSI5: {rsi5:.1f} | BuyConfirm: {buy_confirm} | SellConfirm: {sell_confirm}")
     if os.getenv("HEARTBEAT") == "true":
         trend = "Uptrend" if uptrend else "Downtrend"
-        send_msg(f"Gold Neo Bot Alive\nPrice: {price:.2f}\n1H Trend: {trend}\nEMA15: {ema15:.2f} | RSI15: {rsi15:.1f}\nWaiting for 15m pullback + 5m confirm...")
-    if uptrend and abs(price - ema15) < 3 and 30 <= rsi15 <= 42 and buy_confirm:
+        send_msg(f"Gold Neo Bot Alive\nPrice: {price:.2f}\n1H Trend: {trend}\nEMA15: {ema15:.2f} | RSI15: {rsi15:.1f}\nSignals active 9am-10pm Lagos, Mon-Fri")
+    if in_session and uptrend and abs(price - ema15) < 3 and 30 <= rsi15 <= 42 and buy_confirm:
         entry = last_close5
         msg = f"GOLD BUY - Pepperstone\nEntry: {entry:.2f}\nSL: {entry-5:.2f} (Risk $5 at 0.01 lot)\nTP1: {entry+5:.2f} (+$5)\nTP2: {entry+10:.2f} (+$10)\nR:R 1:2 | RSI15: {rsi15:.1f} | RSI5: {rsi5:.1f}\n1H Uptrend | 15m Pullback | 5m Confirm"
         send_msg(msg)
-    if not uptrend and abs(price - ema15) < 3 and 58 <= rsi15 <= 70 and sell_confirm:
+    if in_session and not uptrend and abs(price - ema15) < 3 and 58 <= rsi15 <= 70 and sell_confirm:
         entry = last_close5
         msg = f"GOLD SELL - Pepperstone\nEntry: {entry:.2f}\nSL: {entry+5:.2f} (Risk $5 at 0.01 lot)\nTP1: {entry-5:.2f} (+$5)\nTP2: {entry-10:.2f} (+$10)\nR:R 1:2 | RSI15: {rsi15:.1f} | RSI5: {rsi5:.1f}\n1H Downtrend | 15m Pullback | 5m Confirm"
         send_msg(msg)
 
 if __name__ == "__main__":
     if os.getenv("SEND_STARTUP") == "true":
-        send_msg("Gold Neo Bot HYBRID LIVE\n1H Trend + 15m Pullback + 5m Confirm | $5 Risk | 1:2 R:R")
+        send_msg("Gold Neo Bot HYBRID LIVE\n1H Trend + 15m Pullback + 5m Confirm | $5 Risk | 1:2 R:R\nSignals 9am-10pm Lagos, Mon-Fri")
     check_gold()
     print("Check complete")
