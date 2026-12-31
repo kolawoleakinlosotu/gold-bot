@@ -73,6 +73,7 @@ def check_gold():
         if os.getenv("HEARTBEAT") == "true":
         trend = "Uptrend 🟢" if uptrend else "Downtrend 🔴"
         send_msg(f"💓 Gold Neo Bot Alive\nPrice: {price:.2f}\n1H Trend: {trend}\nEMA15: {ema15:.2f} | RSI15: {rsi15:.1f}\nWaiting for 15m pullback + 5m confirm...")
+            
     if uptrend and abs(price - ema15) < 3 and 30 <= rsi15 <= 42 and buy_confirm:
         entry = last_close5
         msg = f"🟢 GOLD BUY - Pepperstone\nEntry: {entry:.2f}\nSL: {entry-5:.2f} (Risk $5 at 0.01 lot)\nTP1: {entry+5:.2f} (+$5)\nTP2: {entry+10:.2f} (+$10)\nR:R 1:2 | RSI15: {rsi15:.1f} | RSI5: {rsi5:.1f}\n1H Uptrend | 15m Pullback | 5m Confirm ✅"
