@@ -1,5 +1,4 @@
 import os, requests
-import yfinance as yf
 import pandas as pd
 
 TOKEN = os.getenv("TELEGRAM_TOKEN")
@@ -17,27 +16,32 @@ def get_rsi(data, period=14):
     rs = gain / loss
     return 100 - (100 / (1 + rs))
 
-def close_series(df):
-    close = df['Close']
-    if isinstance(close, pd.DataFrame):
-        close = close.iloc[:, 0]
-    return close.dropna()
+def get_close(range_, interval):
+    url = "https://query2.finance.yahoo.com/v8/finance/chart/GC%3DF"
+    headers = {"User-Agent": "Mozilla/5.0"}
+    params = {"range": range_, "interval": interval}
+    r = requests.get(url, headers=headers, params=params, timeout=30)
+    print(f"Yahoo {interval}:", r.status_code)
+    r.raise_for_status()
+    data = r.json()
+    result = data["chart"]["result"][0]
+    closes = result["indicators"]["quote"][0]["close"]
+    series = pd.Series(closes, dtype="float64").dropna()
+    print(f"{interval} candles received:", len(series))
+    if len(series) < 60:
+        raise RuntimeError(f"Not enough {interval} data: {len(series)} candles")
+    return series
 
 def check_gold():
-    df1h = yf.download("GC=F", period="5d", interval="1h", progress=False, auto_adjust=False)
-    close1h = close_series(df1h)
-    ema1h = close1h.ewm(span=50).mean()
+    close1h = get_close("5d", "1h")
     price_1h = float(close1h.iloc[-1])
-    ema_1h = float(ema1h.iloc[-1])
+    ema_1h = float(close1h.ewm(span=50).mean().iloc[-1])
     uptrend = price_1h > ema_1h
 
-    df15 = yf.download("GC=F", period="2d", interval="15m", progress=False, auto_adjust=False)
-    close15 = close_series(df15)
-    ema15_series = close15.ewm(span=50).mean()
-    rsi_series = get_rsi(close15)
+    close15 = get_close("2d", "15m")
     price = float(close15.iloc[-1])
-    ema15 = float(ema15_series.iloc[-1])
-    rsi = float(rsi_series.iloc[-1])
+    ema15 = float(close15.ewm(span=50).mean().iloc[-1])
+    rsi = float(get_rsi(close15).iloc[-1])
 
     print(f"Price: {price:.2f} | EMA15: {ema15:.2f} | RSI: {rsi:.1f} | 1H Uptrend: {uptrend}")
 
